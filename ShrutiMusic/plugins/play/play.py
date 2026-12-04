@@ -222,7 +222,8 @@ async def play_commnd(
                         config.PLAYLIST_FETCH_LIMIT,
                         message.from_user.id,
                     )
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"YT Playlist: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "playlist"
                 plist_type = "yt"
@@ -235,7 +236,8 @@ async def play_commnd(
             else:
                 try:
                     details, track_id = await YouTube.track(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"YT URL: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "youtube"
                 img = details["thumb"]
@@ -252,7 +254,8 @@ async def play_commnd(
             if "track" in url:
                 try:
                     details, track_id = await Spotify.track(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"Spotify Track: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "youtube"
                 img = details["thumb"]
@@ -260,7 +263,8 @@ async def play_commnd(
             elif "playlist" in url:
                 try:
                     details, plist_id = await Spotify.playlist(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"Spotify Playlist: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "playlist"
                 plist_type = "spplay"
@@ -269,7 +273,8 @@ async def play_commnd(
             elif "album" in url:
                 try:
                     details, plist_id = await Spotify.album(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"Spotify Album: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "playlist"
                 plist_type = "spalbum"
@@ -278,7 +283,8 @@ async def play_commnd(
             elif "artist" in url:
                 try:
                     details, plist_id = await Spotify.artist(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"Spotify Artist: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "playlist"
                 plist_type = "spartist"
@@ -290,7 +296,8 @@ async def play_commnd(
             if "album" in url:
                 try:
                     details, track_id = await Apple.track(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"Apple Track: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "youtube"
                 img = details["thumb"]
@@ -299,7 +306,8 @@ async def play_commnd(
                 spotify = True
                 try:
                     details, plist_id = await Apple.playlist(url)
-                except Exception:
+                except Exception as e:
+                    await send_error_log(e, message.chat, message.from_user, f"Apple Playlist: {url}")
                     return await mystic.edit_text(_["play_3"])
                 streamtype = "playlist"
                 plist_type = "apple"
@@ -310,7 +318,8 @@ async def play_commnd(
         elif await Resso.valid(url):
             try:
                 details, track_id = await Resso.track(url)
-            except Exception:
+            except Exception as e:
+                await send_error_log(e, message.chat, message.from_user, f"Resso: {url}")
                 return await mystic.edit_text(_["play_3"])
             streamtype = "youtube"
             img = details["thumb"]
@@ -318,7 +327,8 @@ async def play_commnd(
         elif await SoundCloud.valid(url):
             try:
                 details, track_path = await SoundCloud.download(url)
-            except Exception:
+            except Exception as e:
+                await send_error_log(e, message.chat, message.from_user, f"SoundCloud: {url}")
                 return await mystic.edit_text(_["play_3"])
             duration_sec = details["duration_sec"]
             if duration_sec > config.DURATION_LIMIT:
@@ -399,7 +409,8 @@ async def play_commnd(
             query = query.replace("-v", "")
         try:
             details, track_id = await YouTube.track(query)
-        except Exception:
+        except Exception as e:
+            await send_error_log(e, message.chat, message.from_user, f"Track Fetch: {query}")
             return await mystic.edit_text(_["play_3"])
         streamtype = "youtube"
 
@@ -546,7 +557,8 @@ async def play_music(client, CallbackQuery, _):
     )
     try:
         details, track_id = await YouTube.track(vidid, True)
-    except Exception:
+    except Exception as e:
+        await send_error_log(e, CallbackQuery.message.chat, CallbackQuery.from_user, f"Callback Track: {vidid}")
         return await mystic.edit_text(_["play_3"])
 
     if details["duration_min"]:

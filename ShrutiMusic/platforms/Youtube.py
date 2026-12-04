@@ -12,9 +12,20 @@ from pyrogram.enums import MessageEntityType
 from pyrogram.types import Message
 from py_yt import VideosSearch, Playlist
 import aiohttp
+import config
 
-API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in")
-API_KEY = os.environ.get("SHRUTI_API_KEY", "YOUR_API_KEY")
+API_URL = (
+    getattr(config, "API_URL", None)
+    or os.environ.get("SHRUTI_API_URL")
+    or os.environ.get("API_URL")
+    or "https://api.shrutibots.in"
+)
+API_KEY = (
+    getattr(config, "API_KEY", None)
+    or os.environ.get("SHRUTI_API_KEY")
+    or os.environ.get("API_KEY")
+    or "YOUR_API_KEY"
+)
 DOWNLOAD_DIR = "downloads"
 
 # Public unofficial JioSaavn API endpoints (with automatic fallback)
@@ -98,7 +109,8 @@ async def download_jiosaavn(query: str, video_id: str) -> str:
         if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
             return file_path
         return None
-    except Exception:
+    except Exception as e:
+        print(f"[JioSaavn Error] {e}")
         if os.path.exists(file_path):
             try:
                 os.remove(file_path)
@@ -122,6 +134,7 @@ async def download_song(link: str) -> str:
                 timeout=aiohttp.ClientTimeout(total=300),
             ) as resp:
                 if resp.status != 200:
+                    print(f"[ShrutiAPI Audio Error] Status: {resp.status} | Body: {await resp.text()}")
                     return None
                 with open(file_path, "wb") as f:
                     async for chunk in resp.content.iter_chunked(131072):
@@ -129,7 +142,8 @@ async def download_song(link: str) -> str:
         if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
             return file_path
         return None
-    except Exception:
+    except Exception as e:
+        print(f"[ShrutiAPI Audio Exception] {e}")
         if os.path.exists(file_path):
             try:
                 os.remove(file_path)
@@ -153,6 +167,7 @@ async def download_video(link: str) -> str:
                 timeout=aiohttp.ClientTimeout(total=600),
             ) as resp:
                 if resp.status != 200:
+                    print(f"[ShrutiAPI Video Error] Status: {resp.status} | Body: {await resp.text()}")
                     return None
                 with open(file_path, "wb") as f:
                     async for chunk in resp.content.iter_chunked(131072):
@@ -160,7 +175,8 @@ async def download_video(link: str) -> str:
         if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
             return file_path
         return None
-    except Exception:
+    except Exception as e:
+        print(f"[ShrutiAPI Video Exception] {e}")
         if os.path.exists(file_path):
             try:
                 os.remove(file_path)
@@ -423,7 +439,8 @@ class YouTubeAPI:
             if downloaded_file:
                 return downloaded_file, True
             return None, False
-        except Exception:
+        except Exception as e:
+            print(f"[Download Exception] {e}")
             return None, False
 
 YouTube = YouTubeAPI()

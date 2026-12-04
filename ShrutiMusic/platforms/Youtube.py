@@ -14,12 +14,89 @@ from py_yt import VideosSearch, Playlist
 import aiohttp
 
 API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in")
-API_KEY = os.environ.get("SHRUTI_API_KEY", "YOUR_API_KEY") 
+API_KEY = os.environ.get("SHRUTI_API_KEY", "YOUR_API_KEY")
 DOWNLOAD_DIR = "downloads"
+
+# Public unofficial JioSaavn API endpoints (with automatic fallback)
+JIOSAAVN_APIS = [
+    "https://saavn.dev/api/search/songs",
+    "https://jiosaavn-api-privatecvc2.vercel.app/search/songs",
+]
 
 def time_to_seconds(time):
     stringt = str(time)
     return sum(int(x) * 60 ** i for i, x in enumerate(reversed(stringt.split(":"))))
+
+def clean_query_title(title: str) -> str:
+    """YouTube title se extra tags hatata hai taaki JioSaavn par exact match mile."""
+    cleaned = re.sub(
+        r'\[.*?\]|\(.*?\)|\{.*?\}|official|video|lyrical|audio|full song|4k|hd|mv|\|.*',
+        '',
+        title,
+        flags=re.IGNORECASE,
+    )
+    return " ".join(cleaned.split()).strip()
+
+async def download_jiosaavn(query: str, video_id: str) -> str:
+    """Free JioSaavn audio downloader. Fail hone par None return karega (fallback ke liye)."""
+    if not query:
+        return None
+    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+    file_path = os.path.join(DOWNLOAD_DIR, f"{video_id}_saavn.m4a")
+    if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+        return file_path
+
+    clean_q = clean_query_title(query)
+    if not clean_q:
+        return None
+
+    try:
+        async with aiohttp.ClientSession() as session:
+            audio_url = None
+            for api_base in JIOSAAVN_APIS:
+                try:
+                    async with session.get(
+                        api_base,
+                        params={"query": clean_q, "limit": 3},
+                        timeout=aiohttp.ClientTimeout(total=10),
+                    ) as resp:
+                        if resp.status != 200:
+                            continue
+                        data = await resp.json()
+                        results = data.get("data", {}).get("results", [])
+                        if not results:
+                            continue
+                        song = results[0]
+                        dl_urls = song.get("downloadUrl", [])
+                        if dl_urls:
+                            # Highest quality URL (usually last item: 320kbps or 160kbps)
+                            best = dl_urls[-1]
+                            audio_url = best.get("url") or best.get("link")
+                            if audio_url:
+                                break
+                except Exception:
+                    continue
+
+            if not audio_url:
+                return None
+
+            async with session.get(audio_url, timeout=aiohttp.ClientTimeout(total=120)) as dl_resp:
+                if dl_resp.status != 200:
+                    return None
+                with open(file_path, "wb") as f:
+                    async for chunk in dl_resp.content.iter_chunked(131072):
+                        f.write(chunk)
+
+        if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
+            return file_path
+        return None
+    except Exception:
+        if os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except Exception:
+                pass
+        return None
 
 async def download_song(link: str) -> str:
     video_id = link.split("v=")[-1].split("&")[0] if "v=" in link else link
@@ -88,7 +165,6 @@ class YouTubeAPI:
             # 3. TIME-BASED CLOCK AI (IST Time)
             ist_now = datetime.utcnow() + timedelta(hours=5, minutes=30)
             if ist_now.hour >= 23 or ist_now.hour <= 4:
-                # Sirf tab chill lagayega jab user ne specifically hard punjabi party song na chalaya ho
                 if not vibe_addon and not is_punjabi: 
                     vibe_addon = "chill night vibes"
 
@@ -111,14 +187,12 @@ class YouTubeAPI:
                 item_title = item["title"].lower()
 
                 if vid not in history and vid != videoid:
-                    # Agar original gaana cover ya 8D nahi tha, toh auto-play mein bhi aisi cheezein reject karo
                     is_trash = any(trash in item_title for trash in trash_keywords)
                     if is_trash and not any(trash in current_title for trash in trash_keywords):
                         continue
 
                     dur_str = item.get("duration", "0:00")
                     sec = int(time_to_seconds(dur_str))
-                    # Quality Control: Sirf 2 se 7 minute ke proper gaane
                     if 120 <= sec <= 420:
                         return vid, item["title"], dur_str
             return None, None, None
@@ -237,11 +311,36 @@ class YouTubeAPI:
         return result[query_type]["title"], result[query_type]["duration"], result[query_type]["thumbnails"][0]["url"].split("?")[0], result[query_type]["id"]
 
     async def download(self, link: str, mystic, video: Union[bool, str] = None, videoid: Union[bool, str] = None, songaudio: Union[bool, str] = None, songvideo: Union[bool, str] = None, format_id: Union[bool, str] = None, title: Union[bool, str] = None) -> str:
+        raw_id = link.split("v=")[-1].split("&")[0] if "v=" in link else link
         if videoid: link = self.base + link
         try:
-            downloaded_file = await download_video(link) if video else await download_song(link)
-            if downloaded_file: return downloaded_file, True
+            if video:
+                downloaded_file = await download_video(link)
+            else:
+                # 1. Pehle free JioSaavn try karo (API limit bachane ke liye)
+                song_title = title
+                if not song_title:
+                    try:
+                        song_title = await self.title(link)
+                    except Exception:
+                        song_title = None
+
+                # Slowed/reverb ya custom remix ho toh seedha YouTube API use karo
+                is_custom_edit = song_title and any(
+                    k in song_title.lower() for k in ["slowed", "reverb", "lofi", "8d", "remix", "mashup"]
+                )
+                downloaded_file = None
+                if song_title and not is_custom_edit:
+                    downloaded_file = await download_jiosaavn(song_title, raw_id)
+
+                # 2. Agar JioSaavn par nahi mila, toh Shruti API fallback
+                if not downloaded_file:
+                    downloaded_file = await download_song(link)
+
+            if downloaded_file:
+                return downloaded_file, True
             return None, False
-        except Exception: return None, False
+        except Exception:
+            return None, False
 
 YouTube = YouTubeAPI()

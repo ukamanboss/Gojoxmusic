@@ -471,27 +471,23 @@ class YouTubeAPI:
         if "&" in search_link:
             search_link = search_link.split("&")[0]
 
+        yt_err = "Empty"
         try:
             results = VideosSearch(search_link, limit=1)
             res = (await results.next()).get("result")
             if res:
                 result = res[0]
-                title = result["title"]
-                duration_min = result["duration"]
-                vidid = result["id"]
-                yturl = result["link"]
-                thumbnail = result["thumbnails"][0]["url"].split("?")[0]
                 return {
-                    "title": title,
-                    "link": yturl,
-                    "vidid": vidid,
-                    "duration_min": duration_min,
-                    "thumb": thumbnail,
-                }, vidid
-        except Exception:
-            pass
+                    "title": result["title"],
+                    "link": result["link"],
+                    "vidid": result["id"],
+                    "duration_min": result["duration"],
+                    "thumb": result["thumbnails"][0]["url"].split("?")[0],
+                }, result["id"]
+        except Exception as e:
+            yt_err = str(e)
 
-        # Fallback: YouTube search fail/block hone par direct JioSaavn Web API
+        # Fallback 1: Official JioSaavn Web API
         saavn = await search_jiosaavn_web(link)
         if saavn:
             return {
@@ -502,7 +498,58 @@ class YouTubeAPI:
                 "thumb": saavn["thumb"],
             }, saavn["vidid"]
 
-        raise Exception("Could not fetch track from YouTube or JioSaavn")
+        # Fallback 2: JioSaavn Public Mirrors (Foreign IP friendly)
+        mirror_err = "No results"
+        async with aiohttp.ClientSession(headers=JIOSAAVN_HEADERS) as session:
+            for api_base in JIOSAAVN_MIRRORS:
+                try:
+                    async with session.get(
+                        api_base,
+                        params={"query": link, "limit": 1},
+                        timeout=aiohttp.ClientTimeout(total=10),
+                    ) as resp:
+                        if resp.status != 200:
+                            mirror_err = f"HTTP {resp.status}"
+                            continue
+                        data = await resp.json(content_type=None)
+                        results = data.get("data", {}).get("results", [])
+                        if not results:
+                            continue
+                        song = results[0]
+                        sid = str(song.get("id") or extract_safe_id(link))
+                        vidid = f"saavn_{sid}"
+                        title = html.unescape(song.get("name") or song.get("title") or link)
+                        dur_sec = int(song.get("duration") or 180)
+                        duration_min = f"{dur_sec // 60}:{dur_sec % 60:02d}"
+                        imgs = song.get("image") or []
+                        thumb = imgs[-1].get("url") or imgs[-1].get("link") if imgs else ""
+                        dl_urls = [
+                            u.get("url") or u.get("link")
+                            for u in (song.get("downloadUrl") or [])
+                            if (u.get("url") or u.get("link"))
+                        ]
+                        info = {
+                            "title": title,
+                            "link": song.get("url") or link,
+                            "vidid": vidid,
+                            "duration_min": duration_min,
+                            "duration_sec": dur_sec,
+                            "thumb": thumb,
+                            "media_urls": list(reversed(dl_urls)),
+                        }
+                        SAAVN_CACHE[vidid] = info
+                        return {
+                            "title": title,
+                            "link": info["link"],
+                            "vidid": vidid,
+                            "duration_min": duration_min,
+                            "thumb": thumb,
+                        }, vidid
+                except Exception as e:
+                    mirror_err = str(e)
+                    continue
+
+        raise Exception(f"Track Fetch Failed | YT: {yt_err} | Mirror: {mirror_err}")
 
     async def formats(self, link: str, videoid: Union[bool, str] = None):
         if videoid:

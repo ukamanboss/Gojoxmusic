@@ -129,7 +129,7 @@ async def play_commnd(
             except Exception as e:
                 print(f"Error: {e}")
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
                 return await mystic.edit_text(err)
             
             try:
@@ -179,7 +179,7 @@ async def play_commnd(
             except Exception as e:
                 print(f"Error: {e}")
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
                 return await mystic.edit_text(err)
             
             try:
@@ -318,7 +318,7 @@ async def play_commnd(
             except Exception as e:
                 print(f"Error: {e}")
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
                 return await mystic.edit_text(err)
             
             try:
@@ -337,7 +337,7 @@ async def play_commnd(
                 )
             except Exception as e:
                 print(f"Error: {e}")
-                return await mystic.edit_text(_["general_2"].format(type(e).__name__))
+                return await mystic.edit_text(_["general_2"].format(f"{type(e).__name__} - {e}"))
             await mystic.edit_text(_["str_2"])
             try:
                 await stream(
@@ -355,7 +355,7 @@ async def play_commnd(
             except Exception as e:
                 print(f"Error: {e}")
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
                 return await mystic.edit_text(err)
             return await play_logs(message, streamtype="M3u8 or Index Link")
     else:
@@ -413,7 +413,7 @@ async def play_commnd(
         except Exception as e:
             print(f"Error: {e}")
             ex_type = type(e).__name__
-            err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+            err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
             return await mystic.edit_text(err)
         
         try:
@@ -557,7 +557,7 @@ async def play_music(client, CallbackQuery, _):
     except Exception as e:
         print(f"Error: {e}")
         ex_type = type(e).__name__
-        err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+        err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
         return await mystic.edit_text(err)
         
     try:
@@ -662,7 +662,7 @@ async def play_playlists_command(client, CallbackQuery, _):
     except Exception as e:
         print(f"Error: {e}")
         ex_type = type(e).__name__
-        err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
+        err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
         return await mystic.edit_text(err)
         
     try:

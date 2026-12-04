@@ -47,6 +47,28 @@ from ShrutiMusic.utils.stream.stream import stream
 from config import BANNED_USERS, lyrical
 
 
+async def send_error_log(e: Exception, chat, user, query_text: str = "N/A"):
+    """Detailed error ko sirf Log GC mein bhejta hai."""
+    ex_type = type(e).__name__
+    if ex_type == "AssistantErr":
+        return
+    try:
+        chat_title = getattr(chat, "title", "Unknown Chat")
+        chat_id = getattr(chat, "id", "Unknown")
+        user_mention = getattr(user, "mention", "Unknown")
+        user_id = getattr(user, "id", "Unknown")
+        log_text = (
+            f"⚠️ **Play Error Log**\n\n"
+            f"**Chat:** {chat_title} (`{chat_id}`)\n"
+            f"**User:** {user_mention} (`{user_id}`)\n"
+            f"**Query:** `{query_text}`\n"
+            f"**Error:** `{ex_type} - {e}`"
+        )
+        await app.send_message(chat_id=config.LOG_GROUP_ID, text=log_text)
+    except Exception:
+        pass
+
+
 @app.on_message(
     filters.command(
         [
@@ -84,6 +106,7 @@ async def play_commnd(
     spotify = None
     user_id = message.from_user.id
     user_name = message.from_user.first_name
+    cmd_text = message.text or message.caption or "Telegram Media"
     audio_telegram = (
         (message.reply_to_message.audio or message.reply_to_message.voice)
         if message.reply_to_message
@@ -128,10 +151,11 @@ async def play_commnd(
                 )
             except Exception as e:
                 print(f"Error: {e}")
+                await send_error_log(e, message.chat, message.from_user, cmd_text)
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
                 return await mystic.edit_text(err)
-            
+
             try:
                 await mystic.delete()
             except Exception:
@@ -178,10 +202,11 @@ async def play_commnd(
                 )
             except Exception as e:
                 print(f"Error: {e}")
+                await send_error_log(e, message.chat, message.from_user, cmd_text)
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
                 return await mystic.edit_text(err)
-            
+
             try:
                 await mystic.delete()
             except Exception:
@@ -317,10 +342,11 @@ async def play_commnd(
                 )
             except Exception as e:
                 print(f"Error: {e}")
+                await send_error_log(e, message.chat, message.from_user, cmd_text)
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
                 return await mystic.edit_text(err)
-            
+
             try:
                 await mystic.delete()
             except Exception:
@@ -337,7 +363,8 @@ async def play_commnd(
                 )
             except Exception as e:
                 print(f"Error: {e}")
-                return await mystic.edit_text(_["general_2"].format(f"{type(e).__name__} - {e}"))
+                await send_error_log(e, message.chat, message.from_user, cmd_text)
+                return await mystic.edit_text(_["general_2"].format(type(e).__name__))
             await mystic.edit_text(_["str_2"])
             try:
                 await stream(
@@ -354,8 +381,9 @@ async def play_commnd(
                 )
             except Exception as e:
                 print(f"Error: {e}")
+                await send_error_log(e, message.chat, message.from_user, cmd_text)
                 ex_type = type(e).__name__
-                err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+                err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
                 return await mystic.edit_text(err)
             return await play_logs(message, streamtype="M3u8 or Index Link")
     else:
@@ -374,7 +402,7 @@ async def play_commnd(
         except Exception:
             return await mystic.edit_text(_["play_3"])
         streamtype = "youtube"
-    
+
     if str(playmode) == "Direct":
         if not plist_type:
             if details["duration_min"]:
@@ -412,10 +440,11 @@ async def play_commnd(
             )
         except Exception as e:
             print(f"Error: {e}")
+            await send_error_log(e, message.chat, message.from_user, cmd_text)
             ex_type = type(e).__name__
-            err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+            err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
             return await mystic.edit_text(err)
-        
+
         try:
             await mystic.delete()
         except Exception:
@@ -505,13 +534,13 @@ async def play_music(client, CallbackQuery, _):
     except Exception:
         return
     user_name = CallbackQuery.from_user.first_name
-    
+
     try:
         await CallbackQuery.message.delete()
         await CallbackQuery.answer()
     except Exception:
         pass
-        
+
     mystic = await CallbackQuery.message.reply_text(
         _["play_2"].format(channel) if channel else _["play_1"]
     )
@@ -519,7 +548,7 @@ async def play_music(client, CallbackQuery, _):
         details, track_id = await YouTube.track(vidid, True)
     except Exception:
         return await mystic.edit_text(_["play_3"])
-        
+
     if details["duration_min"]:
         duration_sec = time_to_seconds(details["duration_min"])
         if duration_sec > config.DURATION_LIMIT:
@@ -556,10 +585,11 @@ async def play_music(client, CallbackQuery, _):
         )
     except Exception as e:
         print(f"Error: {e}")
+        await send_error_log(e, CallbackQuery.message.chat, CallbackQuery.from_user, f"Callback vidid: {vidid}")
         ex_type = type(e).__name__
-        err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+        err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
         return await mystic.edit_text(err)
-        
+
     try:
         await mystic.delete()
     except Exception:
@@ -600,13 +630,13 @@ async def play_playlists_command(client, CallbackQuery, _):
     except Exception:
         return
     user_name = CallbackQuery.from_user.first_name
-    
+
     try:
         await CallbackQuery.message.delete()
         await CallbackQuery.answer()
     except Exception:
         pass
-        
+
     mystic = await CallbackQuery.message.reply_text(
         _["play_2"].format(channel) if channel else _["play_1"]
     )
@@ -661,10 +691,11 @@ async def play_playlists_command(client, CallbackQuery, _):
         )
     except Exception as e:
         print(f"Error: {e}")
+        await send_error_log(e, CallbackQuery.message.chat, CallbackQuery.from_user, f"Playlist: {ptype}")
         ex_type = type(e).__name__
-        err = e if ex_type == "AssistantErr" else _["general_2"].format(f"{ex_type} - {e}")
+        err = e if ex_type == "AssistantErr" else _["general_2"].format(ex_type)
         return await mystic.edit_text(err)
-        
+
     try:
         await mystic.delete()
     except Exception:
